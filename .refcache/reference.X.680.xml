@@ -1,0 +1,13 @@
+<reference anchor="X.680" target="https://www.itu.int/rec/T-REC-X.680">
+  <front>
+    <title>Information technology - Abstract Syntax Notation One (ASN.1): Specification of basic notation</title>
+    <author>
+      <organization>ITU-T</organization>
+    </author>
+    <date year="2021"/>
+    <abstract>
+      <t>This Recommendation | International Standard specifies a notation for Abstract Syntax Notation One (ASN.1).</t>
+    </abstract>
+  </front>
+  <seriesInfo name="ITU-T Recommendation" value="X.680"/>
+</reference>

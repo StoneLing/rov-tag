@@ -1,7 +1,7 @@
 ---
 title: "A Profile for ROV Deployment Transparency"
 abbrev: "ROV_TAG"
-docname: draft-ling-sidrops-rov-tag-profile-00
+docname: draft-ling-sidrops-rov-tag-profile-01
 category: std
 
 ipr: trust200902
@@ -57,7 +57,6 @@ normative:
   RFC6810:
   RFC6811:
   RFC8210:
-  RFC9774:
   "X.680":
     target: https://www.itu.int/rec/T-REC-X.680
     title: "Information technology - Abstract Syntax Notation One (ASN.1): Specification of basic notation"
@@ -89,9 +88,8 @@ with the Resource Public Key Infrastructure (RPKI).  An ROV_TAG is a
 digitally signed object through which an Autonomous System (AS) that
 has deployed Route Origin Validation (ROV) can declare its ROV
 deployment status.  When validated, an ROV_TAG's eContent can be
-used by ASes to identify which ASes have deployed ROV, enabling secure
-path selection and optimized ROV validation that reduces redundant
-validation operations in partial ROV deployment scenarios.
+used by ASes to identify which ASes have deployed ROV, enabling path
+selection decisions when hijacked routes are detected (see Section 3).
 
 
 --- middle
@@ -104,40 +102,30 @@ Infrastructure (RPKI) to verify the legitimacy of route
 announcements.  However, ROV deployment is currently partial, with
 a significant portion of ASes not yet having deployed ROV.
 
-In partial ROV deployment scenarios, two problems arise:
+In partial ROV deployment scenarios, the main security concern is:
 
-1.  Security vulnerabilities: Even if an AS has deployed ROV and filters
-    invalid route announcements, the AS may still have its traffic
-    hijacked if upstream ASes have not deployed ROV.  This occurs because
-    upstream ASes that have not deployed ROV may accept and propagate
-    hijacked routes, allowing attackers to redirect traffic through
-    upstream paths where ROV has not been deployed.
-
-2.  Validation redundancy: Each AS independently re-validates ROV and is
-    unable to leverage previous validation results.
+When an AS has deployed ROV and performs ROV validation, it may detect
+a hijacked route announcement that was propagated by an upstream AS.
+This indicates that the upstream AS has not deployed ROV or is not
+properly performing ROV validation.  If the AS continues using paths
+through that upstream AS, its traffic may be hijacked.  However, the AS
+cannot determine which alternative paths go through upstream ASes that
+have deployed ROV, making it difficult to make informed path selection
+decisions to avoid the compromised upstream AS.
 
 This document defines a profile for ROV Deployment Transparency
 (ROV_TAG) objects that allows ASes to register their ROV deployment
 status in RPKI.  This provides transparency about which ASes have
-deployed ROV, enabling secure path selection and optimized ROV
-validation that reduces redundant validation operations.  See Section 3
-for detailed use cases.
+deployed ROV.  When an AS detects a hijacked route announcement from
+an upstream AS, it can use ROV_TAG information to identify alternative
+paths where the immediate upstream AS has deployed ROV, enabling it to
+avoid paths through upstream ASes that have propagated hijacked routes
+(see Section 3).
 
 This CMS {{RFC5652}} protected content type definition conforms to the
-{{RFC6488}} template for RPKI signed objects.  In accordance with
-Section 4 of {{RFC6488}}, this document defines:
-
-1.  The object identifier (OID) that identifies the ROV_TAG signed
-    object.  This OID appears in the eContentType field of the
-    encapContentInfo object as well as the content-type signed
-    attribute within the signerInfo structure.
-
-2.  The ASN.1 syntax for the ROV_TAG content, which is the payload
-    signed by the AS.  The ROV_TAG content is encoded using the ASN.1
-    {{X.680}} Distinguished Encoding Rules (DER) {{X.690}}.
-
-3.  The steps required to validate an ROV_TAG beyond the validation
-    steps specified in {{RFC6488}}.
+{{RFC6488}} template for RPKI signed objects.  This document defines
+the object identifier (OID), ASN.1 syntax, and validation steps for
+ROV_TAG objects.
 
 ## Requirements Language
 
@@ -172,7 +160,7 @@ The content of an ROV_TAG identifies the AS that has deployed ROV.
 The eContent of an ROV_TAG is an instance of ROVDeploymentAttestation,
 formally defined by the following ASN.1 module:
 
-```
+~~~
 RPKI-ROV-TAG-2026
   { iso(1) member-body(2) us(840) rsadsi(113549) pkcs(1)
      pkcs-9(9) smime(16) modules(0) id-mod-rpki-rov-tag-2026(TBD) }
@@ -201,7 +189,7 @@ ROVDeploymentAttestation ::= SEQUENCE {
 ASID ::= INTEGER (0..4294967295)
 
 END
-```
+~~~
 
 Note that this content appears as the eContent within the
 encapContentInfo as specified in {{RFC6488}}.
@@ -226,7 +214,8 @@ For ASes that provide transit services (i.e., ASes that forward
 traffic for other ASes) that have deployed ROV, it is RECOMMENDED that
 they register an ROV_TAG object with rovDeployed set to TRUE.  Stub
 ASes (end networks, content providers, etc. that do not provide transit
-services) MAY register ROV_TAG objects but are not required to do so.
+services) are NOT RECOMMENDED to register ROV_TAG objects, as they
+typically appear as Origin ASes in BGP route announcements.
 
 ## ROV_TAG Validation
 
@@ -254,9 +243,7 @@ ROV_TAG-specific validation steps:
 If any of the above checks fail, the ROV_TAG in its entirety MUST be
 considered invalid and an error SHOULD be logged.
 
-# Use Cases
-
-## Secure Path Selection
+# Use Case: Secure Path Selection
 
 In partial ROV deployment scenarios, when an AS filters a hijacked route
 announcement received from an upstream AS through ROV validation, this
@@ -266,16 +253,34 @@ is not properly performing ROV validation.  In this situation, the AS
 SHOULD avoid using paths through that upstream AS for traffic destined
 to the affected prefix.
 
-To implement this defensive measure, an AS can use ROV_TAG
-information obtained from its RPKI Relying Party (RP) to identify
-alternative paths from the BGP route announcements it has already
-received.  An alternative path is one where the immediate upstream AS
-has deployed ROV (i.e., has registered an ROV_TAG object with
-rovDeployed set to TRUE).  The AS checks the ROV deployment status of
-upstream ASes in the AS_PATH of received route announcements against
-the ROV_TAG information.  If such alternative paths exist, the AS MAY
-prefer them over the path through the upstream AS that propagated the
-hijacked route.
+This use case describes a defensive mechanism that is triggered when
+an AS detects a security problem.  Specifically:
+
+1. The AS performs ROV validation and detects a hijacked route
+   announcement.
+
+2. The AS identifies that the hijacked route was propagated by an
+   upstream AS (the immediate upstream AS).
+
+3. The AS recognizes that **the current path it is using also goes
+   through this same immediate upstream AS** that propagated the hijacked
+   route.
+
+4. **At this point**, if the AS continues using the current path through
+   that upstream AS, the data plane traffic will go through the hijacked
+   upstream AS, leading to the same hijacking.
+
+5. As a defensive measure, the AS can use ROV_TAG information obtained
+   from its RPKI Relying Party (RP) to identify alternative paths from
+   the BGP route announcements it has already received.  An alternative
+   path is one where the immediate upstream AS has deployed ROV (i.e.,
+   has registered an ROV_TAG object with rovDeployed set to TRUE).
+
+6. The AS checks the ROV deployment status of upstream ASes in the
+   AS_PATH of received route announcements against the ROV_TAG
+   information.  If such alternative paths exist, the AS MAY prefer them
+   over the path through the upstream AS that propagated the hijacked
+   route.
 
 This approach is based on the following reasoning:
 
@@ -309,6 +314,8 @@ An AS MAY:
    upstream AS, consider alternative paths (where the immediate
    upstream AS has deployed ROV) as a defensive measure to avoid the
    path through the upstream AS that propagated the hijacked route.
+   This defensive measure is triggered only when a security problem
+   is detected.
 
 -  Fall back to normal BGP path selection if no alternative paths with
    ROV-deployed upstream ASes are available.
@@ -323,58 +330,6 @@ Note: This is a heuristic defensive mechanism and does not provide
 cryptographic security guarantees.  The use of alternative paths is
 OPTIONAL and subject to local policy.
 
-## Optimized ROV Validation
-
-When an AS receives a BGP route announcement, it can use ROV_TAG
-information obtained from its RPKI Relying Party (RP) to optimize ROV
-validation and reduce redundant validation operations.  The AS checks
-the AS_PATH of the received route announcement against the ROV_TAG
-information to determine whether any non-origin ASes in the path have
-deployed ROV (i.e., have registered an ROV_TAG object with rovDeployed
-set to TRUE).
-
-For AS_PATH parsing, the AS MUST check all ASes in the AS_PATH,
-including ASes that appear multiple times due to AS_PATH prepending.
-If the AS_PATH contains AS_SET or AS_CONFED_SET segments (as defined
-in {{RFC9774}}), the AS MAY check ASes within these segments for
-compatibility, though these segment types are deprecated.
-
-The validation rule is as follows:
-
-*  If the AS_PATH contains only the Origin AS (i.e., the route is
-   received directly from the origin), the AS MUST perform ROV
-   validation.
-
-*  If the AS_PATH contains multiple ASes, the AS checks whether any
-   non-origin AS in the AS_PATH has deployed ROV by querying the ROV_TAG
-   information.  If any non-origin AS in the AS_PATH has deployed ROV,
-   the AS SHOULD skip ROV validation, assuming that at least one
-   upstream AS that has deployed ROV has already performed validation.
-   This assumption is based on the ROV_TAG information indicating ROV
-   deployment, but does not guarantee that validation was actually
-   performed.  If no non-origin AS in the AS_PATH has deployed ROV,
-   the AS MUST perform ROV validation.
-
-*  If ROV_TAG information is unavailable (e.g., due to repository
-   synchronization issues or the AS not supporting ROV_TAG), the AS
-   MUST perform ROV validation.
-
-*  If an implementer chooses not to skip validation even when a
-   non-origin AS in the AS_PATH has deployed ROV, the AS MUST still
-   perform ROV validation.
-
-This addresses the validation redundancy problem by reducing redundant
-ROV validation operations.  The logic is straightforward: if any
-non-origin AS in the AS_PATH has deployed ROV (as indicated by ROV_TAG
-information), it is assumed that validation has been performed, and
-downstream ASes can skip redundant validation.  This ensures that at
-least one AS in the path performs ROV validation, maintaining security
-while reducing redundancy.
-
-Note: This optimization is OPTIONAL.  ASes that do not implement this
-optimization will continue to perform ROV validation for all received
-route announcements, maintaining the same security properties as
-traditional ROV deployment.
 
 # Operational Considerations
 
@@ -410,14 +365,12 @@ enabling fast lookups during BGP path selection.
 For ASes that provide transit services and have deployed ROV, it is
 RECOMMENDED that they register an ROV_TAG object with rovDeployed set
 to TRUE.  This provides transparency about ROV deployment.  It also
-enables downstream ASes to make informed path selection decisions and
-enables optimized ROV validation that reduces redundant validation
-operations.
+enables downstream ASes to make informed path selection decisions when
+hijacked routes are detected.
 
-Stub ASes (end networks, content providers, etc.) MAY register ROV_TAG
-objects but are not required to do so.  This is because they typically
-do not provide transit services, and their ROV deployment status is less
-critical for path selection decisions.
+Stub ASes (end networks, content providers, etc.) are NOT RECOMMENDED
+to register ROV_TAG objects, as they typically appear as Origin ASes in
+BGP route announcements.
 
 # Implementation Considerations
 
@@ -433,7 +386,7 @@ deployed ROV_TAG support can continue to operate normally.
 RP implementations that support ROV_TAG SHOULD:
 
 *  Validate ROV_TAG objects according to the validation steps specified
-   in Section 2.7.
+   in Section 2.6.
 
 *  Make validated ROV_TAG information available to ASes (e.g., through
    RPKI-to-Router protocols such as {{RFC6810}} or {{RFC8210}}).
@@ -442,30 +395,29 @@ The number of ROV_TAG objects is expected to be relatively small
 compared to other RPKI objects such as ROAs.  This is because only ASes
 that provide transit services are expected to register ROV_TAG objects.
 
-Implementers that choose to implement the optimized ROV validation
-described in Section 3.2 SHOULD:
+Implementers that choose to implement the secure path selection
+described in Section 3 SHOULD:
 
 *  Obtain ROV_TAG information from the RPKI Relying Party (RP) (e.g.,
    through RPKI-to-Router protocols such as {{RFC6810}} or {{RFC8210}}).
 
-*  Implement efficient AS_PATH parsing to identify all ASes in the
-   AS_PATH, including handling AS_PATH prepending and deprecated AS_SET
-   or AS_CONFED_SET segments for compatibility.
-
 *  Implement efficient ROV_TAG lookup mechanisms, such as hash tables
-   keyed by AS number, to quickly determine whether ASes in the AS_PATH
-   have deployed ROV by querying the ROV_TAG information.
+   keyed by AS number, to quickly determine whether upstream ASes in the
+   AS_PATH have deployed ROV by querying the ROV_TAG information.
 
-*  Provide configuration options to enable or disable optimized ROV
-   validation.  This allows operators to make informed decisions based on
+*  Implement logic to detect when a hijacked route announcement is
+   received from an upstream AS and identify alternative paths where the
+   immediate upstream AS has deployed ROV.
+
+*  Provide configuration options to enable or disable secure path
+   selection.  This allows operators to make informed decisions based on
    their operational requirements and risk tolerance.
 
-*  Log optimized ROV validation decisions (e.g., when validation is
-   skipped) to facilitate troubleshooting and security auditing.
+*  Log secure path selection decisions (e.g., when alternative paths are
+   selected) to facilitate troubleshooting and security auditing.
 
 *  Handle cases where ROV_TAG information is unavailable gracefully by
-   reverting to performing ROV validation for all received route
-   announcements.
+   falling back to normal BGP path selection.
 
 # Security Considerations
 
@@ -475,48 +427,37 @@ also apply to ROV_TAG objects.
 There is no assumption of confidentiality for the data in an ROV_TAG;
 it is anticipated that ROV_TAG objects will be stored in repositories
 that are accessible to all ISPs, and perhaps to all Internet users.
-The purpose of an ROV_TAG is to convey transparency about ROV
-deployment status.  Thus, the integrity of an ROV_TAG MUST be
-established.  ROV_TAG objects are cryptographically signed and
-validated according to {{RFC6488}}, ensuring that the ROV deployment
-status information cannot be tampered with by intermediate ASes.
+The integrity of an ROV_TAG MUST be established through cryptographic
+signing and validation according to {{RFC6488}}.
 
-The secure path selection mechanism described in Section 3.1 is a
-heuristic approach and does not provide cryptographic security
-guarantees.  The actual security properties depend on the operational
-practices of upstream ASes.
+A fundamental limitation of ROV_TAG is that the information is
+self-asserted: an AS may register an ROV_TAG with rovDeployed set to TRUE
+but not actually perform ROV validation.  ROV_TAG does not provide
+cryptographic verification that ROV validation is actually being
+performed.  A malicious AS could register an ROV_TAG to attract traffic
+when other ASes are looking for alternative paths.  However, several
+factors mitigate this risk:
 
-Regarding the optimized ROV validation use case (Section 3.2),
-implementers and operators are advised to be aware of the following
-security considerations:
+-  The secure path selection mechanism is defensive in nature - it is
+   triggered only when a security problem is detected (hijacked route),
+   not used for general path selection.  This reduces the opportunity
+   for exploitation.
 
-*  Route Origin Hijacking vs. Path Hijacking: ROV and ROV_TAG address
-   Route Origin Hijacking attacks, where an AS announces prefixes it
-   does not own.  However, ROV and ROV_TAG do not address Path
-   Hijacking attacks, where an intermediate AS modifies the AS_PATH to
-   redirect traffic.  For example, an intermediate AS could modify the
-   AS_PATH to include an AS that has deployed ROV, even if that AS is
-   not actually in the path, which could cause downstream ASes to skip
-   ROV validation based on incorrect information.  However, even if
-   downstream ASes perform ROV validation, an intermediate AS that
-   modifies the AS_PATH can still redirect traffic through path
-   hijacking.  Path hijacking is a fundamental limitation of BGP and
-   requires other solutions such as BGPsec.
+-  Registering an ROV_TAG in RPKI creates a public record.  ASes
+   generally care about their reputation in the routing community, and
+   false claims about ROV deployment could damage that reputation.
+   While this does not provide cryptographic verification, it does
+   provide some level of accountability.
 
-*  Registration vs. Actual Deployment: An AS may register an ROV_TAG
-   with rovDeployed set to TRUE but not actually perform ROV validation.
-   This could cause downstream ASes to skip validation based on
-   incorrect information.  However, if an upstream AS does not perform
-   ROV validation, it may propagate invalid routes, which could be
-   detected by downstream ASes that perform ROV validation.  The
-   optimized ROV validation is OPTIONAL, and implementers can choose
-   to always perform validation if they prefer.
+-  ASes could maintain local violation records (not in RPKI) to track
+   when upstream ASes that have registered ROV_TAG propagate invalid
+   route announcements.  Such mechanisms are non-standardized and
+   implementation-specific, but they demonstrate that ROV_TAG can
+   enable accountability even without cryptographic verification of
+   actual ROV deployment.
 
-The optimized ROV validation is OPTIONAL and SHOULD only be implemented
-after careful risk assessment.  ASes that do not implement this
-optimization will continue to perform ROV validation for all received
-route announcements, maintaining the same security properties as
-traditional ROV deployment.
+These factors reduce the risk of exploitation, though they do not
+eliminate it entirely.
 
 # IANA Considerations
 

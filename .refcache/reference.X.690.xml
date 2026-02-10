@@ -1,0 +1,13 @@
+<reference anchor="X.690" target="https://www.itu.int/rec/T-REC-X.690">
+  <front>
+    <title>Information Technology - ASN.1 encoding rules: Specification of Basic Encoding Rules (BER), Canonical Encoding Rules (CER) and Distinguished Encoding Rules (DER)</title>
+    <author>
+      <organization>ITU-T</organization>
+    </author>
+    <date year="2021"/>
+    <abstract>
+      <t>This Recommendation | International Standard specifies a set of encoding rules that may be applied to values of types defined using the Abstract Syntax Notation One (ASN.1).</t>
+    </abstract>
+  </front>
+  <seriesInfo name="ITU-T Recommendation" value="X.690"/>
+</reference>

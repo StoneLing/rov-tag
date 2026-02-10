@@ -1,0 +1,14 @@
+<reference anchor="RFC5781" target="https://www.rfc-editor.org/info/rfc5781">
+  <front>
+    <title>The rsync URI Scheme</title>
+    <author fullname="S. Weiler" initials="S." surname="Weiler"/>
+    <author fullname="D. Ward" initials="D." surname="Ward"/>
+    <author fullname="R. Housley" initials="R." surname="Housley"/>
+    <date month="February" year="2010"/>
+    <abstract>
+      <t>This document specifies the rsync Uniform Resource Identifier (URI) scheme. This document is not an Internet Standards Track specification; it is published for informational purposes.</t>
+    </abstract>
+  </front>
+  <seriesInfo name="RFC" value="5781"/>
+  <seriesInfo name="DOI" value="10.17487/RFC5781"/>
+</reference>

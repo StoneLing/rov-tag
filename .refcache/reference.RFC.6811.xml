@@ -1,0 +1,16 @@
+<reference anchor="RFC6811" target="https://www.rfc-editor.org/info/rfc6811">
+  <front>
+    <title>BGP Prefix Origin Validation</title>
+    <author fullname="P. Mohapatra" initials="P." surname="Mohapatra"/>
+    <author fullname="J. Scudder" initials="J." surname="Scudder"/>
+    <author fullname="D. Ward" initials="D." surname="Ward"/>
+    <author fullname="R. Bush" initials="R." surname="Bush"/>
+    <author fullname="R. Austein" initials="R." surname="Austein"/>
+    <date month="January" year="2013"/>
+    <abstract>
+      <t>To help reduce well-known threats against BGP including prefix mis- announcing and monkey-in-the-middle attacks, one of the security requirements is the ability to validate the origination Autonomous System (AS) of BGP routes. More specifically, one needs to validate that the AS number claiming to originate an address prefix (as derived from the AS_PATH attribute of the BGP route) is in fact authorized by the prefix holder to do so. This document describes a simple validation mechanism to partially satisfy this requirement. [STANDARDS-TRACK]</t>
+    </abstract>
+  </front>
+  <seriesInfo name="RFC" value="6811"/>
+  <seriesInfo name="DOI" value="10.17487/RFC6811"/>
+</reference>

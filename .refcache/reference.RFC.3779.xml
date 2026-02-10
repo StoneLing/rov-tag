@@ -1,0 +1,14 @@
+<reference anchor="RFC3779" target="https://www.rfc-editor.org/info/rfc3779">
+  <front>
+    <title>X.509 Extensions for IP Addresses and AS Identifiers</title>
+    <author fullname="C. Lynn" initials="C." surname="Lynn"/>
+    <author fullname="S. Kent" initials="S." surname="Kent"/>
+    <author fullname="K. Seo" initials="K." surname="Seo"/>
+    <date month="June" year="2004"/>
+    <abstract>
+      <t>This document defines two X.509 v3 certificate extensions. The first binds a list of IP address blocks, or prefixes, to the subject of a certificate. The second binds a list of autonomous system identifiers to the subject of a certificate. These extensions may be used to convey the authorization of the subject to use the IP addresses and autonomous system identifiers contained in the extensions. [STANDARDS-TRACK]</t>
+    </abstract>
+  </front>
+  <seriesInfo name="RFC" value="3779"/>
+  <seriesInfo name="DOI" value="10.17487/RFC3779"/>
+</reference>
