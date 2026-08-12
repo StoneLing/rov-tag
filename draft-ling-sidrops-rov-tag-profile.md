@@ -1,7 +1,7 @@
 ---
 title: "A Profile for ROV Deployment Transparency"
 abbrev: "ROV_TAG"
-docname: draft-ling-sidrops-rov-tag-profile-01
+docname: draft-ling-sidrops-rov-tag-profile-02
 category: std
 
 ipr: trust200902
@@ -89,7 +89,7 @@ digitally signed object through which an Autonomous System (AS) that
 has deployed Route Origin Validation (ROV) can declare its ROV
 deployment status.  When validated, an ROV_TAG's eContent can be
 used by ASes to identify which ASes have deployed ROV, enabling path
-selection decisions when hijacked routes are detected (see Section 3).
+selection decisions when hijacked routes are detected; see Section 3.
 
 
 --- middle
